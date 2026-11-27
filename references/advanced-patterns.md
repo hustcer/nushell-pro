@@ -95,9 +95,11 @@ ls *.txt | each --flatten {|f| open $f.name | lines }
 
 # Practical: search across files without waiting for all to load
 ls **/*.nu | each --flatten {|f|
-    open $f.name | lines | find 'export def'
+    open $f.name | lines | find --no-highlight 'export def'
 } | str join (char nl)
 ```
+
+Use `find --no-highlight` when matches feed parsing, comparisons, or file output. The default highlighting inserts ANSI escape codes into matched strings.
 
 ## Memory-Efficient Patterns
 
