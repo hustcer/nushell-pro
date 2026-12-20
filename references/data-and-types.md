@@ -503,3 +503,26 @@ column names, so spread `$.a.b` for nesting. Table `math sum a` now aggregates
 column `a` into one record; for a list in each row use `update a { math sum }`.
 
 See [Nu 0.117 Migration](nu-0.117-migration.md) for complete contracts and evidence.
+
+## Nu 0.118 data contracts
+
+```nu
+let orders = "sku,qty\n007,10\n008,2" | from csv | into int qty
+$orders | sort-by qty | each {|{$sku, $qty}| [$sku $qty] }
+```
+
+- Keep identifiers as strings on both sides of `join`. CSV and TSV readers
+  now preserve field spelling. `--infer` can turn `007` into `7`. Check
+  duplicate headers because later columns now get suffixes.
+- Destructure a single row with `let {$id, ..$rest} = $row`. A table needs
+  a list pattern such as `let [{$id}] = $rows` for exactly one row.
+  `$id?` binds null if absent. `$id = 0` also replaces explicit null, so
+  use a key-presence test when null has meaning.
+- A range iterates upward. Only slice-like commands interpret negative end
+  positions from the back. `in` and `match` use bounds and reject stepped
+  intervals. Spread a finite range for discrete membership or a list parameter.
+- A zoned date record carries `timezone` and `offset`. A fixed-offset record
+  has only `timezone` for that information. Compare `format date '%:Q'`
+  alongside the instant to verify zone preservation.
+
+See [Nu 0.118](nu-0.118-migration.md) for examples and regression evidence.

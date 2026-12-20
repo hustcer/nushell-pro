@@ -235,6 +235,33 @@ let sum = [1 2 3] | reduce {|x, acc| $acc + $x }
 
 ## Stream Patterns
 
+### Single-pass input on Nu 0.118
+
+```nu
+def preview [n: int] { $in | first $n }
+def summarize [] {
+    let rows = $in
+    {count: ($rows | length), sample: ($rows | first 3)}
+}
+```
+
+The first form can stop its producer early. The second collects everything.
+In a block using `$in`, setup such as `let n = length` receives no implicit
+input before the first use. Keep the pipeline intact for byte streams too.
+`$in | complete` can capture external output including its final newline.
+
+`drop N` now buffers only the trailing N rows. Finish reading before replacing
+the input file. `open` can propagate enough metadata for `save` to reject
+the overwrite, but an external reader can race with truncation. Materialize
+bounded data or validate a separate output file before replacement.
+When mutation depends on a directory snapshot, collect `ls` before editing.
+
+To catch late failures, drain inside the `try`. `last`, `skip`, `drop` and
+other consumers now surface errors even in discarded items. Early termination
+can still miss a later error. Capture the actual process result with `complete`
+when needed. A handled error can leave `$env.LAST_EXIT_CODE` nonzero even
+when Nu itself exits successfully. See [Nu 0.118](nu-0.118-migration.md).
+
 ### Generate infinite sequences
 
 ```nu

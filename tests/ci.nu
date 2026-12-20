@@ -19,6 +19,7 @@ def main [--expected-version: string]: nothing -> nothing {
         {file: 'tests/nu-0.116-smoke.nu', since: '0.116.0'}
         {file: 'tests/process-cleanup-smoke.nu', since: '0.116.0'}
         {file: 'tests/nu-0.117-smoke.nu', since: '0.117.0'}
+        {file: 'tests/nu-0.118-smoke.nu', since: '0.118.0'}
     ]
     let selected = ($suites | where {|suite| $release >= ($suite.since | into semver) } | get file)
     if ($selected | is-empty) { error make {msg: 'No CI suites selected'} }

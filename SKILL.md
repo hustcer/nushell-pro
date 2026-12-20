@@ -1,7 +1,7 @@
 ---
 name: nushell-pro
 description: |
-  Comprehensive Nushell scripting best practices, idioms, security, and evidence-driven code review. Use when writing, reviewing, auditing, debugging, or refactoring Nushell (.nu) scripts, modules, custom commands, pipelines, config, and tests. Also use for Bash/POSIX-to-Nushell conversion and Nu migration issues including type aliases, record transforms, dotenv, custom completions, record-spread flags, YAML, SemVer, cleanup, and subprocess diagnostics.
+  Comprehensive Nushell scripting best practices, idioms, security, and evidence-driven code review. Use when writing, reviewing, auditing, debugging, or refactoring Nushell (.nu) scripts, modules, custom commands, pipelines, config, and tests. Also use for Bash/POSIX-to-Nushell conversion and Nu migration issues including destructuring, streaming $in, CSV joins, ranges, zoned dates, type aliases, record transforms, dotenv, custom completions, record-spread flags, YAML, SemVer, cleanup, and subprocess diagnostics.
 ---
 
 # Nushell Pro
@@ -36,9 +36,9 @@ in this file; load detailed references only when the task needs them.
 
    | Task                                                              | Reference                                                                                     |
    | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+   | Nu 0.118 migration, streaming, CSV, ranges, dates, destructuring  | [Nu 0.118 Migration](references/nu-0.118-migration.md)                                        |
    | Nu 0.117 migration, types, records, dotenv, config, dynamic calls | [Nu 0.117 Migration](references/nu-0.117-migration.md)                                        |
    | Nu 0.116 migration, completions, flag spreading, cleanup          | [Nu 0.116 Migration](references/nu-0.116-migration.md)                                        |
-   | Nu 0.115 migration, YAML, CLI args, command changes               | [Nu 0.115 Migration](references/nu-0.115-migration.md)                                        |
    | Strings, regex/globs, generated JS/JSON                           | [String Formats](references/string-formats.md)                                                |
    | Security, paths, credentials, destructive operations              | [Security](references/security.md)                                                            |
    | Script/code review                                                | [Script Review](references/script-review.md) and [Anti-Patterns](references/anti-patterns.md) |
@@ -71,8 +71,9 @@ on syntax or behavior that changed between Nushell releases.
 ### Types and pipeline contracts
 
 - Declare pipeline input in the I/O signature rather than as a positional
-  parameter. Capture `$in` once when it must be reused because streams can be
-  single-pass.
+  parameter. On Nu 0.118 a single `$in | ...` can stream. Earlier setup
+  statements get no implicit input. Bind `let rows = $in` up front only
+  when the block needs a materialized value or multiple passes.
 - Type exported command parameters and input/output signatures.
 - Treat external/config records as untrusted; use optional access such as
   `$record.field?` and validate the resulting type/value.
@@ -93,6 +94,10 @@ on syntax or behavior that changed between Nushell releases.
 - On Nu 0.117, define reusable annotations with `type` and import exported
   aliases explicitly. `oneof<string, int>` prefers integer literals: quote
   tokens such as `'007'` when spelling must survive.
+- On Nu 0.118 destructure rows with `each {|{$name, $port = 80}| ... }`.
+  A default covers missing and null values. Test both when they differ.
+  For a countdown use `1..5 | reverse`. A descending range is empty and
+  `in` tests interval bounds, so `2.5 in 1..3` is true.
 
 ### External commands and errors
 
@@ -122,6 +127,10 @@ or accepts paths/patterns, confirm these boundaries:
 
 - Never pass untrusted strings to `nu -c`, `source`, `run`, `^sh -c`,
   `^bash -c`, or `^cmd.exe /C`.
+- Require the Nu 0.118 argv fix before passing arbitrary text to a nested
+  Nu script or `-c` program. On older targets use a data file or stdin.
+- On Nu 0.118 `$in` and `drop` can stream into `save -f` before a source
+  file is fully read. Collect bounded input first or write a separate file.
 - Pass external command arguments as separate values, not an interpolated shell
   command string.
 - For existing paths restricted to a base directory, expand both paths and use
@@ -157,14 +166,14 @@ with the same containment rule, then join only a validated leaf name.
 
 ### Data formats and grouping
 
-- `from xml` loses XML namespace identity (reproduced on Nu 0.115.1): it
+- Plain `from xml` loses XML namespace identity (0.115.1 and 0.118.0). It
   stores only local names for elements and attributes, with no namespace URI
   or declaration in the result. For example,
   `<x xmlns:r="urn:r" id="plain" r:id="rel"/>` becomes an `attributes` record
   containing only `id: rel`; reversing the two attributes leaves `id: plain`.
   Later attributes overwrite earlier ones when their local names collide.
-  Do not use this record for namespace-sensitive XML lookups, edits, or
-  round-trips. Use a namespace-aware XML parser or, when the `query xml` plugin
+  On 0.118 use `from xml --namespaces` to keep prefixes and declarations.
+  For URI-aware matching use a namespace-aware parser or, when the `query xml` plugin
   is available, XPath with `--namespaces` (and `--output-names` when names
   matter). Match namespace URI plus local name, not prefix spelling.
 - Nu 0.115 makes `from yaml` default to YAML 1.2 with strict non-string keys
@@ -174,8 +183,8 @@ with the same containment rule, then join only a validated leaf name.
 - Let `to yaml` reject non-round-trippable values by default. Opt out only when
   that data loss is part of the documented contract, and quote the value:
   `--non-roundtrip 'null'` works across 0.115/0.116; bare `null` works from
-  0.116. `--non-roundtrip 'lossy'` alone is still rejected on 0.116.0, so use
-  `--serialize` when a lossy encoding is genuinely wanted. On 0.116 replace
+  0.116. `--non-roundtrip 'lossy'` works alone from 0.118. Use `--serialize`
+  for deliberate lossy output across versions. On 0.116 replace
   `--compact-list-indent` with `--list-indent compact|indented`.
 - `group-by` record output cannot represent a null key and omits that group in
   Nu 0.115. Use `group-by --to-table` when null groups must be retained or
@@ -184,6 +193,10 @@ with the same containment rule, then join only a validated leaf name.
   values such as `true` and `'true'`. Review consumers that assumed string keys.
   `get ...$paths` always returns a list, even for one or zero paths; use actual
   cell-path values for nested paths in a spread.
+- On Nu 0.118 CSV/TSV fields default to strings. Convert numeric columns
+  before sorting, arithmetic or typed joins. Preserve leading zeros in IDs.
+  Zoned dates retain the zone in NUON but lose it in JSON. Use `date diff`
+  for calendar units and subtraction for elapsed time.
 
 ### Data flow and performance
 
@@ -224,6 +237,9 @@ with the same containment rule, then join only a validated leaf name.
   For repeatable setup, start with `(config default).keybindings`/`.menus`,
   then append custom entries. Read dotenv as text with `open --raw` when
   expansion is unwanted; `open .env` now parses and expands variables.
+- On Nu 0.118 match environment variable case on Linux/macOS (`PATH` is
+  special). String assignments trigger `ENV_CONVERSIONS`. Read prompt
+  settings from `$env.config.prompt` and check legacy overrides.
 
 ## Review Order
 
@@ -252,6 +268,9 @@ nu --no-config-file -c 'nu-check --debug --as-module path/to/module.nu'
 nu --no-config-file path/to/test-script.nu
 ```
 
+- On Nu 0.118 `nu-check examples` **executes** trusted module examples with
+  `--result`. Require the expected rows and check `status` for each.
+  Write `nu-check ./examples` to parse a path named `examples`.
 - Without `--debug`, invalid content returns `false` and the surrounding `nu`
   process can still exit `0`; consume the boolean explicitly. With `--debug`,
   a parse error throws, so an uncaught failure exits nonzero. Missing files are

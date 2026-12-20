@@ -213,6 +213,22 @@ declaration. Verify the actual consumer boundary, not just a direct invocation.
 tool when using `use`, and test its results through `commandline complete`.
 See [Nu 0.117 Migration](nu-0.117-migration.md) for CLI-tested examples.
 
+### Nu 0.118 module and wrapper changes
+
+- `use` and `overlay use` can reload changed modules and remove stale
+  definitions. Check all `export-env` blocks in source order. After import,
+  `FILE_PWD` and `CURRENT_FILE` belong to the caller again. Export
+  `const dir = path self .` from the module if callers need its location.
+  Restore the directory explicitly if an overlay temporarily changes it.
+- `@structured` now also decodes the final command shown at the terminal.
+  Use `@structured --pipe-only` for the older display behavior. `complete`
+  still sees raw output. `--help` requests the tool's help. Use `help name`
+  to inspect the declaration. A declared `--help(-h)` expands `-h` to
+  `--help`. Generate with `--tool-help` to keep the short spelling separate.
+- A trailing value flag in an alias consumes the next argument. Verify
+  missing values at parse time and retest positional argument order.
+  A completer depending on volatile state can return `options: {cache: false}`.
+
 ### Parameterized scripts with main
 
 ```nu
@@ -337,6 +353,23 @@ that path to recover the source file's import directory. Both parse checkers
 can catch static type errors but do not run the target's ordinary top-level
 commands, prove expected output, or isolate untrusted code in a sandbox.
 Run behavioral tests separately against owned fixtures.
+
+From [Nu 0.118](nu-0.118-migration.md), `nu-check --debug` checks code
+inside `@example` blocks even when `use` would only warn. The separate
+`nu-check examples` command runs trusted examples declaring `--result`,
+including `--result null`. They can read the environment and affect files.
+Check the result table explicitly, including the expected test count.
+
+```nu
+def verify-examples [file: path, expected: int] {
+    use std/assert
+    assert (nu-check --debug --as-module $file)
+    let rows = (nu-check examples $file)
+    assert ($expected > 0)
+    assert equal ($rows | length) $expected
+    assert ($rows | all status == pass)
+}
+```
 
 For `--ide-check`, verify the target exists, decode JSON Lines, fail on
 `type: diagnostic` / `severity: Error`, and surface other diagnostic severities.

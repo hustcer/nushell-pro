@@ -4,15 +4,18 @@ Use this reference when upgrading to Nu 0.115, reviewing code whose behavior
 changed in 0.115, or deciding whether a new 0.115 idiom is compatible with a
 project's supported Nushell range.
 
-For newer targets see [Nu 0.116](nu-0.116-migration.md): nested `finally`,
+For newer targets see [Nu 0.116](../nu-0.116-migration.md): nested `finally`,
 SemVer comparison inference and missing-file IDE checks are fixed; raw YAML
 `null` is accepted and list indentation uses a different flag. Historical
 0.115.0 reproductions below remain relevant to that version. The separate
 YAML `--non-roundtrip 'lossy'` rejection still reproduces on 0.116.0.
 The 0.115 suite was also rerun on 0.117.0: YAML lossy rejection remains,
-and the repaired cleanup expectation passes. See [Nu 0.117](nu-0.117-migration.md)
+and the repaired cleanup expectation passes. See [Nu 0.117](../nu-0.117-migration.md)
 for typed grouping and the config list replacement that reverses 0.115's merge
 behavior. Historical evidence below still describes its recorded binary.
+On [Nu 0.118](../nu-0.118-migration.md) the lossy YAML option works alone.
+That release also fixes script argument handling. Use stdin or a data file
+for arbitrary untrusted text on earlier runtimes, even with fixed source.
 
 ## Contents
 
@@ -159,7 +162,7 @@ Prefer concrete types such as `string`, `int`, or `path` when coercion and type
 validation are part of the API. `external_arg` preserves a token; it does not
 sanitize it. Validate it before using it as a path or pattern, and pass it as a
 separate argv value rather than interpolating it into `nu -c` or a shell
-command string. See [Security](security.md) for the containment rules that
+command string. See [Security](../security.md) for the containment rules that
 apply to any externally supplied path or pattern.
 
 Nu 0.115 also accepts arguments after `--` for `nu -c` / `nu --commands`.
@@ -319,7 +322,7 @@ column is not a whole-record reduction.
 - Quotes inside `(...)` subexpressions of interpolated strings now lex
   correctly, so `$"('" "')"` prints `" "`. This does not relax the separate
   rule that a _literal_ parenthesis still requires `$"..."` with `\(`; see
-  [Anti-Patterns](anti-patterns.md).
+  [Anti-Patterns](../anti-patterns.md).
 - `stor import --file-name` with a missing path now fails instead of creating
   an empty file and silently discarding the in-memory database.
 - `generate` accepts `null` pipeline input the same way it accepts empty input.
@@ -361,7 +364,7 @@ try {
 Do not delete a pre-0.115 cleanup workaround on the strength of the release
 note alone. Where cleanup must happen, prefer the outer-`finally` shape and
 assert afterwards that the owned state is actually gone. See
-[Daemon & E2E Smoke Tests](daemon-and-e2e-smoke-tests.md) for the job/fixture
+[Daemon & E2E Smoke Tests](../daemon-and-e2e-smoke-tests.md) for the job/fixture
 ownership pattern that already follows this rule.
 
 ## Secondary Additions and Performance
@@ -430,15 +433,15 @@ alone is not proof that the script has no error diagnostics.
 
 ## Related References
 
-- [Nu 0.114 Migration](archive/nu-0.114-migration.md) for the previous release's
+- [Nu 0.114 Migration](nu-0.114-migration.md) for the previous release's
   stricter typing, explicit submodule imports, and `run`.
-- [Security](security.md) for `external_arg`, path containment, and the rules
+- [Security](../security.md) for `external_arg`, path containment, and the rules
   that govern any nested `nu -c` invocation.
-- [String Formats](string-formats.md) for quoting rules, including the
+- [String Formats](../string-formats.md) for quoting rules, including the
   interpolation and literal-parenthesis constraints referenced above.
-- [Data & Type System](data-and-types.md) for `oneof<T, nothing>`, null
+- [Data & Type System](../data-and-types.md) for `oneof<T, nothing>`, null
   handling, and conversion semantics behind the YAML and `group-by` changes.
-- [Daemon & E2E Smoke Tests](daemon-and-e2e-smoke-tests.md) for the cleanup
+- [Daemon & E2E Smoke Tests](../daemon-and-e2e-smoke-tests.md) for the cleanup
   ownership pattern that survives the nested-`finally` defect.
-- [Script Review](script-review.md) and [Anti-Patterns](anti-patterns.md) for
+- [Script Review](../script-review.md) and [Anti-Patterns](../anti-patterns.md) for
   the checklist items these changes add.

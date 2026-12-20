@@ -64,10 +64,12 @@ def test-yaml-writer-non-roundtrip [] {
     assert equal ({a: {|| $in}} | to yaml --non-roundtrip 'null' | str trim) 'a: null'
     assert equal ({a: {|| $in}} | to yaml --serialize | str trim) 'a: !closure "{|| $in}"'
 
-    # Locks a 0.115.0 defect: `to yaml` rejects 'lossy' even though its own
-    # error message lists it. When a patched Nu accepts it, this assertion
-    # fails and references/nu-0.115-migration.md must be retracted.
-    assert error { {a: {|| $in}} | to yaml --non-roundtrip 'lossy' }
+    # 0.118 fixes the rejected lossy opt-out for both YAML command names.
+    if (version | get version | into semver) in ('>=0.118.0' | into semver-range) {
+        assert equal ({a: {|| $in}} | to yaml --non-roundtrip 'lossy' | str trim) 'a: !closure "{|| $in}"'
+    } else {
+        assert error { {a: {|| $in}} | to yaml --non-roundtrip 'lossy' }
+    }
     # `to kdl` is unaffected by the same defect.
     assert (({a: {|| $in}} | to kdl --non-roundtrip 'lossy') | is-not-empty)
 }
@@ -95,7 +97,7 @@ def test-binary-filesize-slicing [] {
 def test-semver-comparison [] {
     # Keep each comparison in an unconstrained list and extract it immediately.
     # In 0.115.0 a `bool` parameter infers `semver`, and `let` fails the other
-    # way round. See references/nu-0.115-migration.md.
+    # way round. See references/archive/nu-0.115-migration.md.
     assert equal ([
         (('2.0.1' | into semver) > '1.9.9')
     ] | first) true
@@ -209,6 +211,7 @@ def test-external-arg-tokens [] {
 }
 '# | save --force $script
 
+        assert (nu-check --debug $script)
         let parsed = (run-nu-json [$script '0001' 'true' '--' '001'])
         assert equal $parsed.first '0001'
         assert equal $parsed.first_type glob

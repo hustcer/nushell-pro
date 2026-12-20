@@ -22,7 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        nu: ['0.115.1', '0.116.1', '0.117.0']
+        nu: ['0.115.1', '0.116.1', '0.117.0', '0.118.0']
     defaults:
       run:
         shell: nu --no-config-file {0}

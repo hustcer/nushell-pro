@@ -9,6 +9,9 @@ was rerun: `flatten` generated-name collisions now error instead of overwriting,
 so that assertion is version-aware. YAML `'lossy'` rejection and the deprecated
 completion-input bridge still reproduce. This follow-up does not replace the
 original 0.116.0 evidence below or claim a new run on that older binary.
+[Nu 0.118](nu-0.118-migration.md) accepts YAML `'lossy'` alone and literal
+`null` for a defaulted integer flag. The deprecated completer bridge still
+warns on 0.118.0.
 
 ## Evidence and scope
 
@@ -255,5 +258,5 @@ Other release-note items worth routing on demand:
 5. Recheck stream failure handling, cleanup ordering, save destinations and
    expected flattened columns; run existing tests as well as new release tests.
 
-See [0.115 history](nu-0.115-migration.md), [Script Review](script-review.md),
+See [0.115 history](archive/nu-0.115-migration.md), [Script Review](script-review.md),
 [Data & Types](data-and-types.md), and [Modules & Scripts](modules-and-scripts.md).

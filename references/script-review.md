@@ -163,9 +163,11 @@ that changed in the supported Nu version without first reproducing it.
 
 ### Data-format contracts
 
-- [ ] Namespace-sensitive XML does not rely on `from xml` records: element and
-      attribute prefixes/URIs are dropped, and attributes such as `id` and
-      `r:id` collide with the later value winning (verified on Nu 0.115.1)
+- [ ] On 0.118 verify CSV/TSV field types, duplicate headers and join keys.
+      Test stepped slices, countdowns, fractional interval membership and DST
+      boundaries where applicable.
+- [ ] Plain `from xml` collapses `id` and `r:id`. Use `--namespaces` on
+      0.118 to preserve prefixes and declarations. Match expanded names by URI.
 - [ ] YAML call sites pin `--spec` when upstream YAML 1.1/1.2 semantics matter
 - [ ] `from yaml --multiple` produces a stable expected shape (`list` or
       `single`) at API boundaries instead of relying unintentionally on `auto`
@@ -174,7 +176,7 @@ that changed in the supported Nu version without first reproducing it.
 - [ ] `to yaml` non-round-trip handling is deliberate, and golden tests compare
       semantics unless exact formatting is the contract
 - [ ] Quote `--non-roundtrip 'null'` for 0.115 compatibility; raw null works
-      on 0.116, but `'lossy'` alone still fails on 0.116.0
+      from 0.116 and `'lossy'` alone works from 0.118
 - [ ] Nu 0.116 YAML writers use `--list-indent compact|indented`, not the removed flag
 - [ ] Nu 0.116 completers use named inputs and `place.command`, with engine-driven tests
 - [ ] Record-spread flags have validated keys and intentional null/default semantics

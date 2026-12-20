@@ -4,6 +4,11 @@ Use for 0.117 upgrades, typed APIs, record pipelines, external wrappers, dotenv,
 and config maintenance. Syntax in this guide requires 0.117 unless stated.
 Keep the project's minimum version separate from the binary used to validate it.
 
+For [Nu 0.118](nu-0.118-migration.md), revisit the environment and extern
+sections below. Unix `Pwd` is distinct from `PWD`, direct string assignments
+run conversions, and `@structured` decodes direct display by default.
+Use `--pipe-only` for the 0.117 display behavior.
+
 ## Evidence and scope
 
 Verified **2026-11-10** on macOS arm64 with Nu **0.117.0**, commit
@@ -132,8 +137,8 @@ Additional breaking rules to search for:
 - `while`/`loop` cannot be pipeline stages. Aliases cannot contain pipelines or
   redirections; use `def`. Definitions with numeric-looking or uncallable names
   are rejected earlier.
-- `get/select/reject --ignore-errors` are removed: use `--optional`. `get
-  --sensitive` is removed; use normal case-sensitive paths or `!` for an
+- Replace `get/select/reject --ignore-errors` with `--optional`.
+  `get --sensitive` is removed. Use normal case-sensitive paths or `!` for an
   insensitive member. Replace `filter` with `where`.
 - Completer result `positional` is removed; use
   `completion_algorithm: substring` when substring matching is intended.

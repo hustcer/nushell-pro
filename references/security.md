@@ -352,6 +352,26 @@ including string PATH conversion. `--no-convert` bypasses conversions when
 literal values are the contract. Nu-managed `PWD` is protected regardless of
 casing; use `cd`. See [Nu 0.117 Migration](nu-0.117-migration.md) for CLI evidence.
 
+### Nu 0.118 environment, argv and HTTP boundaries
+
+- On Linux and macOS `Pwd` is an ordinary variable, distinct from protected
+  `PWD`. Match case in allowlists and `env_change` hooks. `PATH` remains
+  special. Windows retains case-insensitive names. String assignment now
+  invokes the matching `from_string` closure in `ENV_CONVERSIONS`. Check its
+  `to_string` before relying on the value reaching a child process.
+- Nu 0.118 fixes cases where script or `nu -c` arguments were interpreted
+  as code. For older nested Nu processes, move arbitrary untrusted text to
+  stdin or a data file. Keep executable source fixed on every release.
+- Build HTTP headers as a record with consistent key casing. Override keys
+  with `merge`. Appending a second Authorization pair to a flat list can
+  send both values. Escape literal percent signs in proxy credentials as
+  `%25`. With `--allow-errors --full` check `error?` and `status` before
+  consuming a response, since a transport failure may have no status.
+- Use `path expand --strict` with symlink resolution for existing paths.
+  `--no-symlink` disables the existence check even alongside `--strict`.
+
+See [Nu 0.118](nu-0.118-migration.md) for tested cases and coverage limits.
+
 ## Windows-Specific Risks
 
 ### CMD.EXE argument injection

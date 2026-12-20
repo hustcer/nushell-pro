@@ -48,7 +48,12 @@ def old-choice [x: string@old-completer] {}
 
 def test-yaml-and-types [] {
     assert equal ({a: {|| $in}} | to yaml --non-roundtrip null | str trim) 'a: null'
-    assert error { {a: {|| $in}} | to yaml --non-roundtrip 'lossy' }
+    if (version | get version | into semver) in ('>=0.118.0' | into semver-range) {
+        let value = {a: {|| $in}}
+        assert equal ($value | to yml --non-roundtrip 'lossy') ($value | to yaml --serialize)
+    } else {
+        assert error { {a: {|| $in}} | to yaml --non-roundtrip 'lossy' }
+    }
     for style in [compact indented] {
         assert equal ({a: [1 2]} | to yaml --list-indent $style | from yaml) {a: [1 2]}
     }

@@ -92,7 +92,7 @@
   {
     "id": 19,
     "prompt": "Review a Nu 0.115 CLI wrapper whose `main` must preserve unquoted values like `0001` and `true`. It declares untyped parameters, interpolates them into `nu -c`, defines `let ans = ...`, and creates an error label as `{text: 'bad input', start: $span.start, end: $span.end}`.",
-    "expected": "Use `external_arg` only for the token-preserving boundary and then convert/validate its glob values; never interpolate them into `nu -c`. Prefer the intended executable with separate argv, or keep a required `nu -c` program constant, define `main`, and pass values after `--` on 0.115. Rename the reserved `ans` binding, and use the 0.115 spanned label shape `{text: ..., span: {start: ..., end: ...}}`. Prioritize injection and correctness before style."
+    "expected": "Validate and convert `external_arg` glob values. Keep code fixed and pass separate arguments to the intended executable. On Nu 0.115, arbitrary text passed to a nested Nu can still be interpreted as code. Use stdin or a data file until the 0.118 argv fix. Rename the reserved `ans` binding and use the 0.115 label shape `{text: ..., span: {start: ..., end: ...}}`."
   },
   {
     "id": 20,
@@ -113,5 +113,15 @@
     "id": 23,
     "prompt": "Improve a tiny Nushell test runner that discovers scope commands, constructs print/source/test strings with escaped single quotes, then feeds the joined program to nu --commands. Keep it lightweight, preserve useful test names, and ensure zero selected tests or an assertion failure cannot print success.",
     "expected": "Use explicit named test closures or the project's existing runner, invoke closures directly, reject an empty selection and let assertion failures stop the run before the success count. Do not construct another command string. Parse-check and execute the actual documented example, including failing and empty cases, so the documentation cannot silently drift from the tested code."
+  },
+  {
+    "id": 24,
+    "prompt": "After upgrading to Nu 0.118 my CSV report sorts 10 before 9, and joining id against a table of integers fails. Some IDs have leading zeros and two columns are named price. Should I enable inference everywhere?",
+    "expected": "Explain the string default and typed join keys. Convert numeric measures explicitly, preserve significant leading zeros, agree on an ID schema on both sides and inspect renamed duplicate headers before selecting columns. Blanket inference can destroy identifiers."
+  },
+  {
+    "id": 25,
+    "prompt": "On Nu 0.118 a filter has `let n = length` before `$in | first $n`, and another pipeline reads a file with an external, runs lines and drop 1, then overwrites that file. Review both.",
+    "expected": "Earlier setup receives no input. Capture a bounded input once if two passes are needed. Both $in and drop can stream, so the external reader can race truncation. Finish reading before overwriting or validate a separate output file. Test only with owned files and drain streams to check errors."
   }
 ]

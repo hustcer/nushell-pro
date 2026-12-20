@@ -157,8 +157,18 @@ COMMAND=$(echo not-executed)
         load-env --no-convert {NU_PRO_NUMBER: '007'}
         assert equal $env.NU_PRO_NUMBER '007'
     }
-    assert error { load-env {Pwd: /} }
-    assert error { with-env {Pwd: /} { $env.PWD } }
+    assert error { load-env {PWD: /} }
+    assert error { with-env {PWD: /} { $env.PWD } }
+    let exact_case = ((version | get version | into semver) in ('>=0.118.0' | into semver-range))
+    if $exact_case and $nu.os-info.name != windows {
+        let cwd = $env.PWD
+        load-env {Pwd: probe}
+        assert equal $env.Pwd probe
+        with-env {Pwd: other} { assert equal [$env.Pwd $env.PWD] [other $cwd] }
+    } else {
+        assert error { load-env {Pwd: /} }
+        assert error { with-env {Pwd: /} { $env.PWD } }
+    }
 }
 
 def test-config-and-ps [] {
@@ -231,6 +241,7 @@ def main [target: path] { {a: 1} | save $target }
     assert (not ($root | path join wrong.owned | path exists))
     let script = ($root | path join stage.nu)
     'def leaked [] { 1 }; def main [--name: string] { $name }' | save $script
+    assert (nu-check --debug $script)
     let run_result = (do { cd $root; ^$nu.current-exe --no-config-file -c r#'
 let output = run stage.nu ...{name: "23"}
 {output: $output, leaked: (scope commands | any name == leaked)} | to json
