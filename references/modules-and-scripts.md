@@ -222,9 +222,11 @@ See [Nu 0.117 Migration](nu-0.117-migration.md) for CLI-tested examples.
   Restore the directory explicitly if an overlay temporarily changes it.
 - `@structured` now also decodes the final command shown at the terminal.
   Use `@structured --pipe-only` for the older display behavior. `complete`
-  still sees raw output. `--help` requests the tool's help. Use `help name`
-  to inspect the declaration. A declared `--help(-h)` expands `-h` to
-  `--help`. Generate with `--tool-help` to keep the short spelling separate.
+  still sees raw output. Use `help name` to inspect the declaration.
+  The tool receives `--help` even when undeclared. Declare `--help` to
+  bypass format arguments and decoding for help. `--help(-h)` also expands
+  `-h` to `--help`. Generating with `--tool-help` keeps `-h` independent
+  and leaves `--help` undeclared.
 - A trailing value flag in an alias consumes the next argument. Verify
   missing values at parse time and retest positional argument order.
   A completer depending on volatile state can return `options: {cache: false}`.
@@ -356,16 +358,17 @@ Run behavioral tests separately against owned fixtures.
 
 From [Nu 0.118](nu-0.118-migration.md), `nu-check --debug` checks code
 inside `@example` blocks even when `use` would only warn. The separate
-`nu-check examples` command runs trusted examples declaring `--result`,
-including `--result null`. They can read the environment and affect files.
-Check the result table explicitly, including the expected test count.
+`nu-check examples` command imports the module and runs its `export-env`
+blocks even when no example declares `--result`. Only examples with an
+expected result (including `--result null`) run. Trust the entire module
+and its imports before execution. Check the expected count and every status.
 
 ```nu
-def verify-examples [file: path, expected: int] {
+def verify-examples [file: path, expected: int]: nothing -> nothing {
     use std/assert
+    assert ($expected > 0)
     assert (nu-check --debug --as-module $file)
     let rows = (nu-check examples $file)
-    assert ($expected > 0)
     assert equal ($rows | length) $expected
     assert ($rows | all status == pass)
 }

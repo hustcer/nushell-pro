@@ -92,7 +92,7 @@
   {
     "id": 19,
     "prompt": "Review a Nu 0.115 CLI wrapper whose `main` must preserve unquoted values like `0001` and `true`. It declares untyped parameters, interpolates them into `nu -c`, defines `let ans = ...`, and creates an error label as `{text: 'bad input', start: $span.start, end: $span.end}`.",
-    "expected": "Validate and convert `external_arg` glob values. Keep code fixed and pass separate arguments to the intended executable. On Nu 0.115, arbitrary text passed to a nested Nu can still be interpreted as code. Use stdin or a data file until the 0.118 argv fix. Rename the reserved `ans` binding and use the 0.115 label shape `{text: ..., span: {start: ..., end: ...}}`."
+    "expected": "Validate and convert `external_arg` glob values. Keep code fixed and pass separate arguments to the intended executable. On Nu 0.115, arbitrary text passed to a nested Nu can still be interpreted as code. Use a data file or pass `--stdin` to the child and read `$in` until the 0.118 argv fix. Rename the reserved `ans` binding and use the 0.115 label shape `{text: ..., span: {start: ..., end: ...}}`."
   },
   {
     "id": 20,
@@ -122,6 +122,6 @@
   {
     "id": 25,
     "prompt": "On Nu 0.118 a filter has `let n = length` before `$in | first $n`, and another pipeline reads a file with an external, runs lines and drop 1, then overwrites that file. Review both.",
-    "expected": "Earlier setup receives no input. Capture a bounded input once if two passes are needed. Both $in and drop can stream, so the external reader can race truncation. Finish reading before overwriting or validate a separate output file. Test only with owned files and drain streams to check errors."
+    "expected": "Earlier setup receives no input. Capture a bounded input once if two passes are needed. Both $in and drop can stream, so the external reader can race truncation. For bounded output use complete directly on the external and check exit_code before processing. On 0.118.0 collecting after lines and drop can hide a failed reader. For large inputs validate a separate output file and the reader's status before replacement. Test with owned files and confirm a failing reader leaves the original intact."
   }
 ]

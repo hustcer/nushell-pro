@@ -14,8 +14,9 @@ and the repaired cleanup expectation passes. See [Nu 0.117](../nu-0.117-migratio
 for typed grouping and the config list replacement that reverses 0.115's merge
 behavior. Historical evidence below still describes its recorded binary.
 On [Nu 0.118](../nu-0.118-migration.md) the lossy YAML option works alone.
-That release also fixes script argument handling. Use stdin or a data file
-for arbitrary untrusted text on earlier runtimes, even with fixed source.
+That release also fixes script argument handling. On earlier runtimes use
+a data file or pipe arbitrary untrusted text to `nu --stdin` with fixed
+source that reads `$in`.
 
 ## Contents
 

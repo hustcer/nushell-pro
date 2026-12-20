@@ -22,14 +22,8 @@ after setup. Statements before the first use receive no implicit input.
 A setup step like `let n = length` can now give zero. Reads in an earlier
 nested `if` body can also see empty input. Bind explicitly for multiple passes.
 
-```nu
-def preview [n: int] { $in | first $n }
-def report [] {
-    let rows = $in
-    {count: ($rows | length), sample: ($rows | first 2)}
-}
-1..5 | each { $in } | preview 2  # [1 2]
-```
+See [the typed preview and summary commands](advanced-patterns.md#single-pass-input-on-nu-0118)
+for both patterns.
 
 Repeated references, value access such as `$in.0` and `let rows = $in`
 collect input. A streamed external retains its final newline and process
@@ -42,10 +36,35 @@ that a file is fully read before `save -f` starts. `open | lines` carries
 source metadata that can block a same-file write. An external reader lacks
 that protection. For a bounded line transformation, use
 `open data.txt | lines | drop 1 | collect | save -f data.txt`. This
-reserializes lines. Check newline and encoding requirements. For large
-inputs or stronger failure isolation, write and validate a separate file
-before replacement. Collect ordinary `ls` output before mutating other
-entries in the same directory. Multiple raw files passed to `open` form one
+reserializes lines. Check newline and encoding requirements.
+
+**Check the external reader's exit status before processing.** On 0.118.0
+with default `pipefail=true`, a producer that printed two lines and exited
+7 still overwrote the file with the first line through
+`lines | drop 1 | collect | save -f` inside `try`. The handler never ran.
+For bounded UTF-8 text, capture the result directly and stop on failure.
+This example rewrites a plain text file. It passes an absolute path to
+`cat` so even a file named `-` is read from disk. Test on a disposable copy.
+
+```nu
+def drop-footer [file: path]: nothing -> nothing {
+    let target = ($file | path expand --strict)
+    let label = {text: 'input file', span: (metadata $file).span}
+    if ($target | path type) != file {
+        error make {msg: 'Expected a regular file', label: $label}
+    }
+    let result = (^cat $target | complete)
+    if $result.exit_code != 0 {
+        error make {msg: $'Reader exited ($result.exit_code)', label: $label}
+    }
+    $result.stdout | lines --strict | drop 1 | save --raw -f $target
+}
+```
+
+For large inputs or stronger failure isolation, write a separate file,
+verify the producer succeeded and validate the output before replacement.
+Collect ordinary `ls` output before mutating other entries in the same
+directory. Multiple raw files passed to `open` form one
 byte stream, so use `each` over paths to preserve file boundaries.
 
 - `last`, `get`, `skip`, `drop` and other consumers surface errors in items
@@ -116,7 +135,10 @@ inside the body.
 - Ranges count up. A lower end yields zero iterations and a descending
   step errors. Negative slice bounds count from the back. Ordinary `1..-1`
   is empty. Slices honor steps. Check stored NUON for old descending steps.
-- `in` and `match` check interval bounds. A step is invalid there.
+- `in` and `match` check interval bounds and reject nondefault steps.
+  `2.5 in 1..2..3` is true because the second value gives the default
+  step of one. `4 in 1..3..9` errors at runtime. The same nondefault
+  step in a literal `match` pattern fails to parse.
   Use a finite spread for discrete membership or a `list<int>` argument.
   `..0` starts at zero. Use a guard for all nonpositive numbers.
 - Cell-path inference is on by default. Parse-check assignments, optional
@@ -173,17 +195,24 @@ where appropriate. The default remains nanoseconds.
   old exports. Hiding or restoring an overlay keeps the current directory
   unless module code changes it. Avoid using overlays to scope `cd`.
 - The release fixes cases where script and `-c` arguments ran as source.
-  Keep program text fixed and validate argv. Prefer stdin or a data file
-  for untrusted text on older Nu. `external_arg` preserves spelling only.
+  Keep program text fixed and validate argv. For older Nu, use a data file
+  or pass `--stdin` to the child and read `$in` for untrusted text.
+  `external_arg` preserves spelling only.
 - A final `@structured` extern now decodes direct output. Add `--pipe-only`
   for the 0.117 behavior. `complete` stays raw. Use `help name` for Nu help.
-  Both declared and undeclared `--help` can reach the tool. Contrary to a
-  suggestion in the additions section, `--tool-help` is unnecessary for
-  forwarding `--help`. It lets `generate completions` keep `-h` independent.
+  Both declared and undeclared `--help` can reach the tool. Only a declared
+  `--help` bypasses `@structured` argument injection and decoding for help.
+  With `@structured [--json] { str trim | str uppercase }` and `extern echo []`,
+  `echo demo --help` prints `--JSON DEMO --HELP`. Declaring `--help(-h)`
+  yields `demo --help`. Despite the suggestion in the additions section,
+  `generate completions --tool-help` keeps `-h` independent and leaves
+  `--help` undeclared. Forwarding works without this option.
   See the [generator](https://github.com/nushell/nushell/blob/0.118.0/crates/nu-command/src/system/generate_completions/mod.rs).
 - `nu-check --debug` can reject an invalid example block even when import
-  only warns. `nu-check examples` runs trusted examples with `--result`,
-  including null. Assert a nonempty selection and all `pass` statuses.
+  only warns. `nu-check examples` runs `export-env` on import even when
+  no examples qualify. Trust the module and its imports. It runs examples
+  with `--result`, including null. Require a positive expected count before
+  execution, then verify the row count and all `pass` statuses.
   `fail` and `error` rows require inspection. See the
   [module test helper](modules-and-scripts.md) and
   [upstream tests](https://github.com/nushell/nushell/blob/0.118.0/crates/nu-command/tests/commands/nu_check_examples.rs).

@@ -360,8 +360,10 @@ casing; use `cd`. See [Nu 0.117 Migration](nu-0.117-migration.md) for CLI eviden
   invokes the matching `from_string` closure in `ENV_CONVERSIONS`. Check its
   `to_string` before relying on the value reaching a child process.
 - Nu 0.118 fixes cases where script or `nu -c` arguments were interpreted
-  as code. For older nested Nu processes, move arbitrary untrusted text to
-  stdin or a data file. Keep executable source fixed on every release.
+  as code. On older versions use a data file or pipe text to a fixed
+  program such as `$text | ^$nu.current-exe -n --stdin -c '$in | to nuon'`.
+  Without `--stdin` the child can see null and still exit successfully.
+  Keep executable source fixed on every release.
 - Build HTTP headers as a record with consistent key casing. Override keys
   with `merge`. Appending a second Authorization pair to a flat list can
   send both values. Escape literal percent signs in proxy credentials as

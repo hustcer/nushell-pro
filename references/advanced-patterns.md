@@ -238,11 +238,12 @@ let sum = [1 2 3] | reduce {|x, acc| $acc + $x }
 ### Single-pass input on Nu 0.118
 
 ```nu
-def preview [n: int] { $in | first $n }
-def summarize [] {
+def preview [n: int]: list -> list { $in | first $n }
+def summarize []: list -> record {
     let rows = $in
     {count: ($rows | length), sample: ($rows | first 3)}
 }
+1..5 | each { $in } | preview 2  # [1 2]
 ```
 
 The first form can stop its producer early. The second collects everything.
@@ -253,7 +254,9 @@ input before the first use. Keep the pipeline intact for byte streams too.
 `drop N` now buffers only the trailing N rows. Finish reading before replacing
 the input file. `open` can propagate enough metadata for `save` to reject
 the overwrite, but an external reader can race with truncation. Materialize
-bounded data or validate a separate output file before replacement.
+bounded `open` input or validate a separate output file before replacement.
+For an external reader, check its exit status before transforming the output.
+See [the 0.118 overwrite example](nu-0.118-migration.md#streaming-input-and-errors).
 When mutation depends on a directory snapshot, collect `ls` before editing.
 
 To catch late failures, drain inside the `try`. `last`, `skip`, `drop` and
@@ -332,11 +335,12 @@ deadline for regression tests and retain explicit resource cleanup.
 
 Bare `try` preserves the lazy external stream and lets `complete` retrieve a
 nonzero exit code. With `catch`, downstream commands inside try may process
-output before producer failure reaches catch. Insert `collect` before dependent
-side effects when the producer must succeed first; bounded collection is needed
-when input may be unbounded.
-Place that `collect` immediately after the producer, before `lines`/`each` and
-their side effects; collecting after the effects cannot undo them.
+output before producer failure reaches catch. For bounded output, use
+`complete` directly on the producer and check `exit_code`. With default
+`pipefail=true`, `try { ^tool | collect | lines | ... } catch { ... }`
+also detects failure before processing, though collecting text can strip a
+final newline. On 0.118.0, moving `collect` after `lines | drop 1` can
+lose the exit status entirely.
 
 Dynamic builtin calls (`%$cmd`, `%($cmd)`) now parse unquoted flags, validate
 arguments, and accept record-spread flags. Use `'--foo'` or `-- --foo` for a

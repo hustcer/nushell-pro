@@ -96,8 +96,9 @@ on syntax or behavior that changed between Nushell releases.
   tokens such as `'007'` when spelling must survive.
 - On Nu 0.118 destructure rows with `each {|{$name, $port = 80}| ... }`.
   A default covers missing and null values. Test both when they differ.
-  For a countdown use `1..5 | reverse`. A descending range is empty and
-  `in` tests interval bounds, so `2.5 in 1..3` is true.
+  For a countdown use `1..5 | reverse`. `5..1` iterates zero times and
+  `5..4..1` errors. `in` and `match` test bounds with the default step,
+  so `2.5 in 1..3` is true.
 
 ### External commands and errors
 
@@ -117,8 +118,9 @@ on syntax or behavior that changed between Nushell releases.
   before matching a long, domain-specific phrase.
 - On Nu 0.117, `%$cmd` interprets unquoted flags and validates arguments;
   quote flag-like positional data. A failing external's streamed output can
-  reach downstream side effects before `catch`; insert `collect` before those
-  effects when failure must be detected first.
+  reach downstream side effects before `catch`. For bounded output, apply
+  `complete` directly to the external and check `exit_code` before processing.
+  On 0.118.0, `lines | drop 1 | collect` can hide a failed producer's status.
 
 ### Security stop checkpoint
 
@@ -128,9 +130,11 @@ or accepts paths/patterns, confirm these boundaries:
 - Never pass untrusted strings to `nu -c`, `source`, `run`, `^sh -c`,
   `^bash -c`, or `^cmd.exe /C`.
 - Require the Nu 0.118 argv fix before passing arbitrary text to a nested
-  Nu script or `-c` program. On older targets use a data file or stdin.
+  Nu script or `-c` program. On older targets use a data file or pipe text
+  to the nested `nu --stdin` and read `$in`.
 - On Nu 0.118 `$in` and `drop` can stream into `save -f` before a source
-  file is fully read. Collect bounded input first or write a separate file.
+  file is fully read. Collect bounded `open` input first or write a separate
+  file and validate it before replacement. Check external status separately.
 - Pass external command arguments as separate values, not an interpolated shell
   command string.
 - For existing paths restricted to a base directory, expand both paths and use
@@ -268,8 +272,10 @@ nu --no-config-file -c 'nu-check --debug --as-module path/to/module.nu'
 nu --no-config-file path/to/test-script.nu
 ```
 
-- On Nu 0.118 `nu-check examples` **executes** trusted module examples with
-  `--result`. Require the expected rows and check `status` for each.
+- On Nu 0.118 `nu-check examples` imports the module and **executes**
+  `export-env` even with zero eligible examples. Trust the whole module
+  before running it. Require the expected rows for examples with `--result`
+  and check `status` for each.
   Write `nu-check ./examples` to parse a path named `examples`.
 - Without `--debug`, invalid content returns `false` and the surrounding `nu`
   process can still exit `0`; consume the boolean explicitly. With `--debug`,

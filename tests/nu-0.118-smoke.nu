@@ -1,5 +1,9 @@
 use std/assert
 
+def diagnostic-text [text: string]: nothing -> string {
+    $text | ansi strip | str replace --all --regex r#'[\s|]+'# ''
+}
+
 def test-tabular-input [root: path] {
     let csv = "id,n,n,n_1,\n007,10,20,30,40"
     let file = ($root | path join rows.csv)
@@ -18,7 +22,10 @@ def test-tabular-input [root: path] {
     let legacy = (^$nu.current-exe -n -c '"id\n007" | from csv --no-infer | to json' | complete)
     assert equal $legacy.exit_code 0
     assert equal ($legacy.stdout | from json) [{id: '007'}]
-    assert ($legacy.stderr | str contains 'nu::parser::deprecated')
+    let deprecated = (scope commands | where name == 'from csv'
+        | get 0.deprecation_info | where flag == 'no-infer')
+    assert equal $deprecated.since ['0.118.0']
+    assert str contains (diagnostic-text $legacy.stderr) (diagnostic-text $deprecated.0.label)
 }
 
 def test-formats [] {
@@ -66,6 +73,7 @@ def test-patterns-and-parser [] {
 
 def test-ranges [] {
     let start = 5
+    assert equal (1..3..10 | each { $in }) [1 3 5 7 9]
     assert equal ($start..1 | each { $in }) []
     assert error { $start..4..1 | collect }
     assert equal (1..5 | reverse) [5 4 3 2 1]
@@ -73,7 +81,11 @@ def test-ranges [] {
     assert equal ([a b c d e] | drop nth -2..) [a b c]
     assert (2.5 in 1..3)
     assert (match 2.5 { 1..3 => true, _ => false })
-    assert error { 4 in 1..3..9 }
+    assert (2.5 in 1..2..3)
+    assert (match 2.5 { 1..2..3 => true, _ => false })
+    let stepped = try { 4 in 1..3..9 } catch {|e| $e.details.code }
+    assert equal $stepped 'nu::shell::range_with_step'
+    assert not ('match 4 { 1..3..9 => true, _ => false }' | nu-check)
     assert (7 in [...(1..3..9)])
     assert ((1..3) == [1 2 3])
 }
@@ -92,8 +104,44 @@ def test-dates [] {
     assert error { '2021-02-30' | into datetime --format '%F' }
 }
 
+def test-external-writes [root: path]: nothing -> nothing {
+    let file = ($root | path join external.txt)
+    let producer = 'print first; print second; exit 7'
+    'original' | save $file
+
+    for case in [
+        {source: $producer, status: 7, expected: 'original'}
+        {source: 'print first; print second', status: 0, expected: "first\n"}
+    ] {
+        let result = (^$nu.current-exe -n -c $case.source | complete)
+        if $result.exit_code == 0 {
+            $result.stdout | lines --strict | drop 1 | save --raw -f $file
+        }
+        assert equal $result.exit_code $case.status
+        assert equal $result.stderr ''
+        assert equal $result.stdout "first\nsecond\n"
+        assert equal (open --raw $file) $case.expected
+    }
+
+    'original' | save -f $file
+    let early = try {
+        ^$nu.current-exe -n -c $producer | collect | lines | drop 1 | save -f $file
+    } catch {|e| $e.exit_code }
+    assert equal $early 7
+    assert equal (open --raw $file) 'original'
+
+    # Reproduce the lost status only on the affected release, using our own file.
+    if (version).version == '0.118.0' {
+        let late = try {
+            ^$nu.current-exe -n -c $producer | lines | drop 1 | collect | save -f $file
+        } catch {|e| $e.exit_code }
+        assert equal $late null
+        assert equal (open --raw $file) "first\n"
+    }
+}
+
 def test-streams [root: path] {
-    def prefix [] { let n = 1; $in | first $n }
+    def prefix []: list -> list { let n = 1; $in | first $n }
     let seen = ($root | path join seen.txt)
     let output = (1..3 | each {|i| $'($i)' | save --append $seen; $i } | prefix)
     assert equal $output [1]
@@ -108,6 +156,7 @@ def test-streams [root: path] {
     assert equal (open --raw $file) "one\ntwo\n"
     open $file | lines | drop 1 | collect | save -f $file
     assert equal (open --raw $file) "one\n"
+    test-external-writes $root
 }
 
 def test-errors [] {
@@ -161,15 +210,35 @@ def test-environment [root: path] {
 
 def test-cli [root: path] {
     let script = ($root | path join args.nu)
-    let program = 'def main [--x, ...args] { $args | to json --raw }'
-    $program | save $script
-    assert (nu-check --debug $script)
     let tokens = ['--x;print marker' 'a)' '&&' '...$nu.pid' '=']
-    for args in [[$script] ['-c' $program '--']] {
-        let result = (^$nu.current-exe -n ...$args ...$tokens | complete)
-        assert equal $result.exit_code 0
-        assert equal $result.stderr ''
-        assert equal ($result.stdout | from json) $tokens
+    # Keep the untyped rest parameter as a regression case for legacy scripts.
+    for program in [
+        'def main [--x, ...args: string]: nothing -> string { $args | to json --raw }'
+        'def main [--x, ...args]: nothing -> string { $args | to json --raw }'
+    ] {
+        $program | save -f $script
+        assert (nu-check --debug $script)
+        for args in [[$script] ['-c' $program '--']] {
+            let result = (^$nu.current-exe -n ...$args ...$tokens | complete)
+            assert equal $result.exit_code 0
+            assert equal $result.stderr ''
+            assert equal ($result.stdout | from json) $tokens
+        }
+    }
+    let reader = 'def main []: oneof<string, nothing> -> string { $in | to nuon }'
+    let child = ($root | path join reader.nu)
+    $reader | save $child
+    assert (nu-check --debug $child)
+    let data = '--x;print marker'
+    for args in [[$child] ['-c' $reader]] {
+        let piped = ($data | ^$nu.current-exe -n --stdin ...$args | complete)
+        assert equal $piped.exit_code 0
+        assert equal $piped.stderr ''
+        assert equal ($piped.stdout | from nuon) $data
+        let ignored = ($data | ^$nu.current-exe -n ...$args | complete)
+        assert equal $ignored.exit_code 0
+        assert equal $ignored.stderr ''
+        assert equal ($ignored.stdout | from nuon) null
     }
     for case in [
         {source: '@structured [] { str trim | str uppercase }
@@ -178,6 +247,12 @@ echo example', expected: EXAMPLE}
         {source: '@structured --pipe-only [] { str trim | str uppercase }
 extern echo []
 echo example', expected: example}
+        {source: '@structured [--json] { str trim | str uppercase }
+extern echo []
+echo demo --help', expected: '--JSON DEMO --HELP'}
+        {source: '@structured [--json] { str trim | str uppercase }
+extern echo [--help(-h)]
+echo demo --help', expected: 'demo --help'}
         {source: 'extern echo [--help(-h)]; echo demo -h', expected: 'demo --help'}
         {source: 'extern echo [-h]; echo demo -h', expected: 'demo -h'}
     ] {
@@ -210,12 +285,24 @@ def test-examples [root: path] {
 @example "throws" { error make {msg: oops} } --result 0
 @example "empty" { null } --result null
 @example "omitted" { square 1 }
-export def square [x: int] { $x * $x }'# | save $file
+export def square [x: int]: nothing -> int { $x * $x }'# | save $file
     assert (nu-check --debug --as-module $file)
     let results = (nu-check examples $file)
     assert equal $results.status [pass fail error pass]
     assert equal $results.expected [4 5 0 null]
     assert equal $results.1.actual 4
+
+    let module_file = ($root | path join import_only.nu)
+    let marker = ($root | path join imported.txt)
+    r#'export-env { "loaded" | save $env.NU_PRO_IMPORT_MARKER }
+@example "omitted" { answer }
+export def answer []: nothing -> int { 42 }'# | save $module_file
+    with-env {NU_PRO_IMPORT_MARKER: $marker} {
+        assert (nu-check --debug --as-module $module_file)
+        assert not ($marker | path exists)
+        assert equal (nu-check examples $module_file | length) 0
+        assert equal (open --raw $marker) loaded
+    }
 }
 
 def main [] {

@@ -211,8 +211,8 @@ error, or inspect the structured top-level type with `describe --detailed`.
 ```nu
 1..5                  # Inclusive: [1, 2, 3, 4, 5]
 1..<5                 # Exclusive end: [1, 2, 3, 4]
-1..2..10              # With step: [1, 3, 5, 7, 9]
-5..1                  # Reverse: [5, 4, 3, 2, 1]
+1..3..10              # Second value 3 gives step 2: [1, 3, 5, 7, 9]
+1..5 | reverse        # Nu 0.118+: [5, 4, 3, 2, 1]
 seq char a e          # Character sequence: [a, b, c, d, e]
 ```
 
@@ -518,9 +518,10 @@ $orders | sort-by qty | each {|{$sku, $qty}| [$sku $qty] }
   a list pattern such as `let [{$id}] = $rows` for exactly one row.
   `$id?` binds null if absent. `$id = 0` also replaces explicit null, so
   use a key-presence test when null has meaning.
-- A range iterates upward. Only slice-like commands interpret negative end
-  positions from the back. `in` and `match` use bounds and reject stepped
-  intervals. Spread a finite range for discrete membership or a list parameter.
+- A range iterates upward. `5..1` is empty and `5..4..1` errors. Slice-like
+  commands count negative end positions from the back. `in` and `match` test
+  bounds and reject nondefault steps. `1..2..3` has the default step of one.
+  Spread a finite range for discrete membership or a list parameter.
 - A zoned date record carries `timezone` and `offset`. A fixed-offset record
   has only `timezone` for that information. Compare `format date '%:Q'`
   alongside the instant to verify zone preservation.
